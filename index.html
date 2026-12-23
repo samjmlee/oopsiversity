@@ -104,6 +104,9 @@ function uiEdges(){
  let s=uiScale,x=720-viewW/2+56*s,r=1440-x,y=450-viewH/2+53*s,b=900-y;
  return {x,r,y,b,s}
 }
+function touchButton(id,x,y,w,h,label,bright=false){
+ button(id,720+x/zoom,450+y/zoom,w,h,label,'',bright,1/zoom)
+}
 function controls(){
  let {x,r,y,s}=uiEdges();
  const fullAvailable=!portalFullscreen&&document.fullscreenEnabled;
@@ -154,7 +157,7 @@ function hud(){
  box(-202,-21,404*h,17,h<.75?'#5bb7c4':'#ef8c29',null,0,10);
  box(-207+404*h,-29,10,32,cream,ink,2,4);
  box(-135,21,270,61,g.pull?'#deb159':'#ffe1a2',cream,2,31);
- txt(portrait?'Hold to slurp':'Hold SPACE',0,52,27,ink);pop();
+ txt(portrait||touchControls?'Hold to slurp':'Hold SPACE',0,52,27,ink);pop();
  if(g.words.length){save(720,yy+165*s);fontShade();txt('+2 cm',0,0,42,yellow);pop()}
  controls()
 }
@@ -229,6 +232,10 @@ const korean={
  'The drain will remember this.':'변기는 이 일을 기억할 것입니다.',
  'Lean against the current in short bursts.':'쏠리는 방향의 반대쪽을 짧게 누르세요.',
  'A   Left':'A   왼쪽','D   Right':'D   오른쪽',
+ 'Tap either side to balance.':'왼쪽이나 오른쪽을 눌러 균형을 잡으세요.',
+ 'Tap Muffle to start. Muffle 6 growls.':'참기 버튼으로 시작! 꼬르륵 소리 6번 참기.',
+ 'Tap either side to start. Your first tap is safe.':'아무 방향이나 눌러 시작! 첫 입력은 안전합니다.',
+ 'Cough':'기침','Gas':'방귀',
  'Steer your hand. Grab when it touches the phone.':'손이 휴대폰에 닿을 때 잡으세요.',
  'Grab the phone 3 times before the tub fills.':'물이 차기 전에 휴대폰을 3번 잡으세요.',
  'Move your hand over the phone.':'손을 휴대폰 위로!','Grab now!':'지금 잡아!','Missed!':'헛손질!',
@@ -927,6 +934,8 @@ function rhythmStep(a,dt){
  if(a.cursor===chartSize&&a.time>a.chart.at(-1).at+.23&&!a.result)finishMini(a,true)
 }
 function rhythmHUD(base,s,play){
+ const touchMargin=12, stepHeight=64, gap=12;
+ if(touchControls)base=450+(H/2-touchMargin-stepHeight-10)/zoom;
  const beat=g.time/pulse;
  save(720,base,0,s);
  const x=-180,span=187,rail=portrait?630:782,start=-rail/2;
@@ -957,7 +966,13 @@ function rhythmHUD(base,s,play){
  txt('HIT',x,-16,22,yellow,null,0,'sans');
  if(g.flash>0&&g.showSide)box(x-29,-93,58,55,'#fff4cc66',cream,3,12);
  pop();
- for(let side of [-1,1]){
+ if(touchControls){
+  const width=(min(W-2*touchMargin,520)-gap)/2;
+  for(let side of [-1,1]){
+   touchButton(side<0?'left':'right',side*(width+gap)/2,H/2-touchMargin-stepHeight/2,
+    width,stepHeight,side<0?'←':'→',g.grab>.11&&g.side===side)
+  }
+ }else for(let side of [-1,1]){
   const hot=g.grab>.11&&g.side===side;
   button(side<0?'left':'right',720+side*140*s,base+57*s,254,71,side<0?'A   Left':'D   Right','',hot,s)
  }
@@ -2384,7 +2399,8 @@ function instructions(){
  txt(Math.ceil(g.remaining)+(ko?'초':' s'),191,0,25,yellow,null,0,'sans');pop();
  let base=b-71*s;
  if(n===6){rhythmHUD(base,s,play);return}
- let message=g.flash>0?g.msg:!play?games[n][3]:[
+ const touchStart={1:'Tap either side to balance.',4:'Tap Muffle to start. Muffle 6 growls.',5:'Tap either side to start. Your first tap is safe.'};
+ let message=g.flash>0?g.msg:!play?(touchControls&&touchStart[n]||games[n][3]):[
  '', 'Keep your balance.',abs(g.p-g.x)<.295&&g.time>.36&&g.cool<=0?'Grab now!':'Move your hand over the phone.',
  g.facing?'Freeze!':g.time%3.7>2.08?'Turning around...':'Eat while they look away.',
  'Muffle it in the gold zone.',g.fan?(g.cool>0?'Catch your breath...':'Fan on! Vent now.'):'Quiet! Wait for the fan.',''
@@ -2410,6 +2426,7 @@ function instructions(){
  let x=n===2?225:138;
  for(let k of [-1,1]){
  let label=n===5?(k<0?'A   Cough':'D   Gas'):(k<0?'A   Left':'D   Right');
+ if(touchControls)label=n===5?(k<0?'Cough':'Gas'):(k<0?'←':'→');
  const recovering=n===5&&g.cool>0;
  c.save();
  if(recovering)c.globalAlpha=.58;
@@ -2417,10 +2434,11 @@ function instructions(){
  c.restore();
  if(recovering)box(720+(k*x-87)*s,base+80*s,174*s*clamp(1-g.cool/.26),5*s,yellow,null,0,2)
  }}
- if([2,3,4].includes(n))button('use',720,base+57*s,n===2?231:305,70,'Space   '+games[n][4],'',true,s);
+ if([2,3,4].includes(n))button('use',720,base+57*s,n===2?231:305,70,(touchControls?'':'Space   ')+games[n][4],'',true,s);
  controls()
 }
 function campusResults(){
+ if(touchControls){touchResults();return}
  let s=panel(g.headline,892,696);
  c.drawImage(photo,-371,-228,742,378);
  txt(g.punch,0,184,26,cream,null,0,'serif','center',750);
@@ -2432,6 +2450,30 @@ function campusResults(){
  button('replay',720+137*s,y,179,56,'Watch Clip','',false,s);
  button('gif',720+283*s,y,93,56,'GIF ↓','',false,s);
  button('save',720+381*s,y,89,56,'PNG ↓','',false,s)
+}
+function touchResults(){
+ const width=min(W-24,720), actionWidth=portrait?width-24:min(300,width*.45);
+ const photoWidth=portrait?width-24:width-actionWidth-36;
+ const photoHeight=min(photoWidth*378/742,max(66,H-(portrait?305:134)));
+ const actionsHeight=172, summaryHeight=photoHeight+84;
+ const height=(portrait?summaryHeight+actionsHeight+14:max(summaryHeight,actionsHeight))+24;
+ const top=-height/2+12, photoX=portrait?0:-width/2+12+photoWidth/2;
+ const actionX=portrait?0:width/2-12-actionWidth/2;
+ const actionY=portrait?top+summaryHeight+14:-actionsHeight/2;
+ dim(.46);save(720,450,0,1/zoom);
+ box(-width/2,-height/2,width,height,'#190e08ef','#deb573',1.4,16);
+ txt(g.headline,photoX,top+17,25,cream,null,0,'serif','center',photoWidth);
+ if(photo)c.drawImage(photo,photoX-photoWidth/2,top+36,photoWidth,photoHeight);
+ txt(g.punch,photoX,top+photoHeight+53,16,cream,null,0,'sans','center',photoWidth);
+ txt(scoreText(g),photoX,top+photoHeight+74,14,yellow,null,0,'sans','center',photoWidth);
+ pop();
+ touchButton('again',actionX,actionY+30,actionWidth,60,'Play Again',true);
+ const half=(actionWidth-8)/2, quarter=(half-8)/2;
+ touchButton('home',actionX-(half+8)/2,actionY+94,half,52,'Menu');
+ touchButton('next',actionX+(half+8)/2,actionY+94,half,52,'Next');
+ touchButton('replay',actionX-(half+8)/2,actionY+150,half,44,'Watch Clip');
+ touchButton('gif',actionX+4+quarter/2,actionY+150,quarter,44,'GIF');
+ touchButton('save',actionX+12+quarter*1.5,actionY+150,quarter,44,'PNG');
 }
 function miniPress(side){
  if(mode==='ready')goto('play');
@@ -2859,7 +2901,7 @@ function menuDescription(){
  if(ko)return (chosenStudent===2?'여학생':'남학생')+' 선택됨. C로 학생 변경, L로 언어 변경. 숫자 1에서 7로 게임 선택.';
  return (chosenStudent===2?'Female':'Male')+' student. C to change student. L to change language. Pick a game, 1 through 7.'
 }
-let mode='menu',g=fresh(),W,H,zoom,dpr,uiScale,ar,viewW,viewH,portrait;
+let mode='menu',g=fresh(),W,H,zoom,dpr,uiScale,ar,viewW,viewH,portrait,touchControls;
 let buttons=[],hover='',focusIndex=-1,held='',pressed='',exporting=false;
 let historyFrames=[],last=0,acc=0,photo=null,replaying=false,savedPlay=null,progress=0;
 let stats={wins:readScore('wins'),best:readScore('best'),rounds:readScore('rounds'),saves:readScore('saves')};
@@ -2869,6 +2911,7 @@ function resize(){
  W=innerWidth;H=innerHeight;ar=W/H;dpr=min(2,devicePixelRatio||1,2400/W,2048/H);
  screenCanvas.width=Math.round(W*dpr);screenCanvas.height=Math.round(H*dpr);
  portrait=ar<1.09;zoom=min(H/900,W/(portrait?1170:1340));
+ touchControls=matchMedia('(pointer: coarse)').matches;
  viewW=W/zoom;viewH=H/zoom;uiScale=portrait?min(1.72,viewH/1090):1;
  main.lineCap=main.lineJoin='round'
 }
